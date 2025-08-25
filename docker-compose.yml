@@ -1,0 +1,92 @@
+# Docker Compose para servicios de desarrollo
+# Uso: docker-compose up -d
+
+version: '3.8'
+
+services:
+  # Base de datos PostgreSQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: alerts-postgres
+    environment:
+      POSTGRES_DB: alerts_portfolio_db
+      POSTGRES_USER: alerts_user
+      POSTGRES_PASSWORD: alerts_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alerts_user -d alerts_portfolio_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - alerts-network
+
+  # Redis para colas y cache
+  redis:
+    image: redis:7-alpine
+    container_name: alerts-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - alerts-network
+
+  # Adminer para gestión de base de datos (opcional)
+  adminer:
+    image: adminer:4.8.1
+    container_name: alerts-adminer
+    ports:
+      - "8080:8080"
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - alerts-network
+
+  # Redis Commander para gestión de Redis (opcional)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: alerts-redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      REDIS_HOSTS: local:redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks:
+      - alerts-network
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  alerts-network:
+    driver: bridge
+
+# Para levantar solo los servicios esenciales:
+# docker-compose up -d postgres redis
+#
+# Para incluir herramientas de administración:
+# docker-compose up -d
+#
+# Para ver logs:
+# docker-compose logs -f
+#
+# Para parar servicios:
+# docker-compose down

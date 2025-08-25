@@ -1,0 +1,7 @@
+dist
+coverage
+node_modules
+*.js
+*.d.ts
+.env*
+docker-compose*.yml
